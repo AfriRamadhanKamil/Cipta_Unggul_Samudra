@@ -1,0 +1,236 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+}
+
+enum UnitCategory {
+  CRANE
+  FORKLIFT
+}
+
+enum BotSessionState {
+  IDLE
+  AWAITING_CATEGORY
+  AWAITING_UNIT
+  AWAITING_AREA
+  ANSWERING_QUESTIONS
+}
+
+enum OrderStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  RESCHEDULED
+  COMPLETED
+}
+
+model User {
+  id           BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  name         String    @db.VarChar(100)
+  email        String    @unique(map: "idx_users_email") @db.VarChar(150)
+  passwordHash String    @map("password_hash") @db.VarChar(255)
+  role         UserRole  @default(ADMIN)
+  isActive     Boolean   @default(true) @map("is_active")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamp(0)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamp(0)
+
+  orders Order[]
+
+  @@index([role], map: "idx_users_role")
+  @@index([deletedAt], map: "idx_users_deleted_at")
+  @@map("users")
+}
+
+model Unit {
+  id          BigInt       @id @default(autoincrement()) @db.UnsignedBigInt
+  name        String       @db.VarChar(120)
+  slug        String       @unique(map: "idx_units_slug") @db.VarChar(140)
+  category    UnitCategory
+  capacity    String       @db.VarChar(50)
+  description String?      @db.Text
+  imageUrl    String?      @map("image_url") @db.VarChar(500)
+  isAvailable Boolean      @default(true) @map("is_available")
+  sortOrder   Int          @default(0) @map("sort_order") @db.UnsignedInt
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamp(0)
+  deletedAt   DateTime?    @map("deleted_at") @db.Timestamp(0)
+
+  botSessions BotSession[]
+  orders      Order[]
+
+  @@index([category, isAvailable], map: "idx_units_category_available")
+  @@index([sortOrder], map: "idx_units_sort_order")
+  @@index([deletedAt], map: "idx_units_deleted_at")
+  @@map("units")
+}
+
+model Area {
+  id             BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  name           String    @db.VarChar(100)
+  slug           String    @unique(map: "idx_areas_slug") @db.VarChar(120)
+  description    String?   @db.Text
+  isMainCoverage Boolean   @default(true) @map("is_main_coverage")
+  externalUrl    String?   @map("external_url") @db.VarChar(500)
+  sortOrder      Int       @default(0) @map("sort_order") @db.UnsignedInt
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamp(0)
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamp(0)
+
+  botSessions BotSession[]
+  orders      Order[]
+
+  @@index([isMainCoverage, sortOrder], map: "idx_areas_coverage_sort")
+  @@index([deletedAt], map: "idx_areas_deleted_at")
+  @@map("areas")
+}
+
+model BotQuestion {
+  id           BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  stepOrder    Int       @map("step_order") @db.UnsignedSmallInt
+  fieldKey     String    @unique(map: "idx_bot_questions_field_key") @map("field_key") @db.VarChar(60)
+  fieldLabel   String    @map("field_label") @db.VarChar(100)
+  questionText String    @map("question_text") @db.Text
+  isRequired   Boolean   @default(true) @map("is_required")
+  isActive     Boolean   @default(true) @map("is_active")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamp(0)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamp(0)
+
+  orderAnswers OrderAnswer[]
+
+  @@index([isActive, stepOrder], map: "idx_bot_questions_active_order")
+  @@index([deletedAt], map: "idx_bot_questions_deleted_at")
+  @@map("bot_questions")
+}
+
+model BotSession {
+  id                BigInt          @id @default(autoincrement()) @db.UnsignedBigInt
+  phoneNumber       String          @unique(map: "idx_bot_sessions_phone") @map("phone_number") @db.VarChar(25)
+  unitId            BigInt?         @map("unit_id") @db.UnsignedBigInt
+  areaId            BigInt?         @map("area_id") @db.UnsignedBigInt
+  requestedCategory UnitCategory?   @map("requested_category")
+  sessionState      BotSessionState @default(IDLE) @map("session_state")
+  currentStep       Int             @default(0) @map("current_step") @db.UnsignedSmallInt
+  answersJson       Json?           @map("answers_json")
+  expiresAt         DateTime?       @map("expires_at") @db.Timestamp(0)
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamp(0)
+
+  unit Unit? @relation(fields: [unitId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  area Area? @relation(fields: [areaId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([unitId], map: "idx_bot_sessions_unit_id")
+  @@index([areaId], map: "idx_bot_sessions_area_id")
+  @@index([sessionState], map: "idx_bot_sessions_state")
+  @@map("bot_sessions")
+}
+
+model Order {
+  id                BigInt        @id @default(autoincrement()) @db.UnsignedBigInt
+  orderCode         String        @unique(map: "idx_orders_order_code") @map("order_code") @db.VarChar(30)
+  customerName      String?       @map("customer_name") @db.VarChar(120)
+  customerPhone     String        @map("customer_phone") @db.VarChar(25)
+  unitId            BigInt?       @map("unit_id") @db.UnsignedBigInt
+  areaId            BigInt?       @map("area_id") @db.UnsignedBigInt
+  userId            BigInt?       @map("user_id") @db.UnsignedBigInt
+  requestedCategory UnitCategory? @map("requested_category")
+  status            OrderStatus   @default(PENDING)
+  quotedPrice       Decimal?      @map("quoted_price") @db.Decimal(15, 2)
+  dpAmount          Decimal?      @map("dp_amount") @db.Decimal(15, 2)
+  scheduledDate     DateTime?     @map("scheduled_date") @db.Date
+  adminNotes        String?       @map("admin_notes") @db.Text
+  approvedAt        DateTime?     @map("approved_at") @db.Timestamp(0)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamp(0)
+  deletedAt         DateTime?     @map("deleted_at") @db.Timestamp(0)
+
+  unit         Unit?         @relation(fields: [unitId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  area         Area?         @relation(fields: [areaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  user         User?         @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  orderAnswers OrderAnswer[]
+
+  @@index([unitId], map: "idx_orders_unit_id")
+  @@index([areaId], map: "idx_orders_area_id")
+  @@index([userId], map: "idx_orders_user_id")
+  @@index([status, createdAt], map: "idx_orders_status_created")
+  @@index([customerPhone], map: "idx_orders_customer_phone")
+  @@index([deletedAt], map: "idx_orders_deleted_at")
+  @@map("orders")
+}
+
+model OrderAnswer {
+  id                   BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  orderId              BigInt    @map("order_id") @db.UnsignedBigInt
+  botQuestionId        BigInt?   @map("bot_question_id") @db.UnsignedBigInt
+  stepOrder            Int       @map("step_order") @db.UnsignedSmallInt
+  fieldLabelSnapshot   String    @map("field_label_snapshot") @db.VarChar(100)
+  questionTextSnapshot String    @map("question_text_snapshot") @db.Text
+  answerText           String    @map("answer_text") @db.Text
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamp(0)
+  deletedAt            DateTime? @map("deleted_at") @db.Timestamp(0)
+
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  botQuestion BotQuestion? @relation(fields: [botQuestionId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([orderId], map: "idx_order_answers_order_id")
+  @@index([botQuestionId], map: "idx_order_answers_bot_question_id")
+  @@index([deletedAt], map: "idx_order_answers_deleted_at")
+  @@map("order_answers")
+}
+
+model Documentation {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  title       String    @db.VarChar(150)
+  caption     String?   @db.Text
+  imageUrl    String    @map("image_url") @db.VarChar(500)
+  sortOrder   Int       @default(0) @map("sort_order") @db.UnsignedInt
+  isPublished Boolean   @default(true) @map("is_published")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamp(0)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamp(0)
+
+  @@index([isPublished, sortOrder], map: "idx_documentations_published_sort")
+  @@index([deletedAt], map: "idx_documentations_deleted_at")
+  @@map("documentations")
+}
+
+model BrandLogo {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  brandName   String    @map("brand_name") @db.VarChar(100)
+  logoUrl     String    @map("logo_url") @db.VarChar(500)
+  sortOrder   Int       @default(0) @map("sort_order") @db.UnsignedInt
+  isPublished Boolean   @default(true) @map("is_published")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamp(0)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamp(0)
+
+  @@index([isPublished, sortOrder], map: "idx_brand_logos_published_sort")
+  @@index([deletedAt], map: "idx_brand_logos_deleted_at")
+  @@map("brand_logos")
+}
+
+model Faq {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  question    String    @db.VarChar(300)
+  answer      String    @db.Text
+  sortOrder   Int       @default(0) @map("sort_order") @db.UnsignedInt
+  isPublished Boolean   @default(true) @map("is_published")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamp(0)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamp(0)
+
+  @@index([isPublished, sortOrder], map: "idx_faqs_published_sort")
+  @@index([deletedAt], map: "idx_faqs_deleted_at")
+  @@map("faqs")
+}
