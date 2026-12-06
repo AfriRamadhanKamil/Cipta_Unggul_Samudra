@@ -83,3 +83,29 @@ Membuat label `database` dan 7 GitHub Issues pada repository `AfriRamadhanKamil/
 - **Repository & Service (`AUTH-03` & `AUTH-04`):** Membuat `backend/src/utils/user_dto.js` (`toSafeUserDto` dengan konversi `BigInt` -> `String` tanpa `passwordHash`), `backend/src/repositories/auth.repository.js`, `backend/src/validators/auth.validator.js`, `backend/src/middlewares/rate_limiter.js` (5 req/menit per IP), `backend/src/utils/token.js` (JWT + SHA-256), dan `backend/src/services/auth.service.js` (anti user enumeration `"Email atau password salah"`, rotasi token ACID + deteksi *token reuse*, serta audit log `auth_logs`).
 - **Middleware, Controller & Routes (`AUTH-05` & `AUTH-06`):** Membuat `backend/src/middlewares/authenticate.js` (`401`), `backend/src/middlewares/authorize.js` (`403`), `backend/src/controllers/auth.controller.js` (cookie `HttpOnly; SameSite=Strict`), dan `backend/src/routes/auth.routes.js` (`/api/v1/auth/{register,login,refresh,logout,me}`).
 - **Pengujian (`AUTH-07`):** Menjalankan `npm.cmd run db:verify` (4/4 `PASS`) dan `npm.cmd run auth:verify` (`backend/scripts/verify-auth.js` — 9/9 `PASS`).
+
+---
+
+## 5. Fase 3 — Perancangan & Implementasi Backend REST API (`BE-01` s.d. `BE-08`)
+
+### A. Perancangan `issue.md` & Pengajuan GitHub Issues (`#17` s.d. `#24`)
+- Menyusun `issue.md` berdasarkan `docs/PRD v1.1 Website & WA Bot Sewa Alat Berat.md` dan `rules/4.Aturan Backend.md`.
+- Membuat label `backend` dan 8 GitHub Issues pada repository `AfriRamadhanKamil/Cipta_Unggul_Samudra`:
+  1. `#17` — `[BE-01] Migrasi Penambahan Tabel idempotency_keys & wa_notification_jobs`
+  2. `#18` — `[BE-02] Fondasi Backend (Structured Logger, Correlation ID, Response Helper, Pagination & Health Check)`
+  3. `#19` — `[BE-03] Upload Gambar Aman (multer + Validasi Magic Bytes, Max 5MB)`
+  4. `#20` — `[BE-04] Modul Katalog Unit (units) & Wilayah Layanan (areas)`
+  5. `#21` — `[BE-05] Modul Konten Website (documentations, brand_logos, faqs) & Pertanyaan Bot (bot_questions)`
+  6. `#22` — `[BE-06] Modul Pesanan (orders), Idempotency-Key & Background Job Outbox (BOT-04)`
+  7. `#23` — `[BE-07] Hardening Keamanan Produksi, Rate Limiting API & Kontrak Status WA Bot (ADM-07)`
+  8. `#24` — `[BE-08] Unit Test Service (DI Mock) & Pengujian Terintegrasi End-to-End Backend`
+
+### B. Implementasi & Verifikasi (`BE-01` s.d. `BE-08`)
+- **Migrasi Pendukung (`BE-01`):** Menambahkan `IdempotencyKey` (`idempotency_keys`) dan `WaNotificationJob` (`wa_notification_jobs`) ke `backend/prisma/schema.prisma`, serta menerapkan migrasi `backend/prisma/migrations/20261206044045_add_backend_support_tables/migration.sql` (`Database schema is up to date!`).
+- **Fondasi & Health Check (`BE-02`):** Membuat `logger.js`, `request_context.js` (`X-Request-Id`), `api_response.js`, `pagination.js` (`limit <= 100`, whitelist `sort_by`), `dto.js`, memperbarui `error_handler.js` (menjaga kompatibilitas `/api/v1/auth/*`), dan menambahkan `GET /health` + `GET /api/v1/health`.
+- **Upload Gambar Aman (`BE-03`):** Memasang `multer` (batas `5MB`), validasi *magic bytes* buffer asli (`file_signature.js` untuk JPEG/PNG/WebP), `POST /api/v1/admin/uploads`, serta static serving `/uploads` (`X-Content-Type-Options: nosniff`).
+- **Modul Bisnis & Konten (`BE-04` & `BE-05`):** Mengimplementasikan arsitektur berlapis (`repository` → `service` dengan *Dependency Injection* → `validator` Zod `.strict()` → `controller` → `routes`) untuk `units`, `areas`, `documentations`, `brand_logos`, `faqs`, dan `bot_questions` (termasuk `PATCH /api/v1/admin/bot-questions/order` dalam `prisma.$transaction`).
+- **Pesanan, Idempotency, Outbox & Hardening (`BE-06` & `BE-07`):** Mengimplementasikan `POST /api/v1/orders` (`Idempotency-Key`), daftar/detail/status pesanan admin bebas N+1, antrean non-blocking `wa_notification.worker.js`, validasi `CORS_ORIGIN` non-wildcard di production, `apiRateLimiter`, serta kontrak status WA Bot (`GET /api/v1/admin/wa-bot/status`, `POST /api/v1/admin/wa-bot/sessions`).
+- **Pengujian (`BE-08`) & Pull Request:**
+  - `npm.cmd run test:unit` (`2/2 PASS`), `npm.cmd run db:verify` (`4/4 PASS`), `npm.cmd run auth:verify` (`9/9 PASS`), `npm.cmd run backend:verify` (`8/8 PASS`).
+  - Seluruh pekerjaan di-commit ke branch `backend` (`2f721ea`) dan diajukan melalui Pull Request `#25` (`backend` → `main`).
