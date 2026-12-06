@@ -42,6 +42,20 @@ enum AuthAction {
   LOGOUT
 }
 
+enum NotificationEventType {
+  ORDER_CREATED
+  ORDER_APPROVED
+  ORDER_REJECTED
+  ORDER_RESCHEDULED
+}
+
+enum NotificationJobStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+}
+
 model User {
   id           BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
   name         String    @db.VarChar(100)
@@ -165,10 +179,11 @@ model Order {
   updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamp(0)
   deletedAt         DateTime?     @map("deleted_at") @db.Timestamp(0)
 
-  unit         Unit?         @relation(fields: [unitId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  area         Area?         @relation(fields: [areaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  user         User?         @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  orderAnswers OrderAnswer[]
+  unit               Unit?               @relation(fields: [unitId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  area               Area?               @relation(fields: [areaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  user               User?               @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  orderAnswers       OrderAnswer[]
+  waNotificationJobs WaNotificationJob[]
 
   @@index([unitId], map: "idx_orders_unit_id")
   @@index([areaId], map: "idx_orders_area_id")
@@ -254,7 +269,7 @@ model RefreshToken {
   isRevoked           Boolean   @default(false) @map("is_revoked")
   revokedAt           DateTime? @map("revoked_at") @db.Timestamp(0)
   replacedByTokenHash String?   @map("replaced_by_token_hash") @db.VarChar(64)
-  expiresAt           DateTime  @map("expires_at") @db.DateTime(0)
+  expiresAt           DateTime  @map("expires_at") @db.Timestamp(0)
   ipAddress           String?   @map("ip_address") @db.VarChar(45)
   userAgent           String?   @map("user_agent") @db.VarChar(500)
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamp(0)
@@ -285,4 +300,39 @@ model AuthLog {
   @@index([action, createdAt], map: "idx_auth_logs_action_created")
   @@index([ipAddress], map: "idx_auth_logs_ip")
   @@map("auth_logs")
+}
+
+model IdempotencyKey {
+  id             BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  idempotencyKey String   @unique(map: "idx_idempotency_keys_key") @map("idempotency_key") @db.VarChar(120)
+  requestPath    String   @map("request_path") @db.VarChar(150)
+  requestHash    String   @map("request_hash") @db.VarChar(64)
+  responseStatus Int      @map("response_status") @db.UnsignedSmallInt
+  responseBody   Json     @map("response_body")
+  expiresAt      DateTime @map("expires_at") @db.DateTime(0)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamp(0)
+
+  @@index([expiresAt], map: "idx_idempotency_keys_expires")
+  @@map("idempotency_keys")
+}
+
+model WaNotificationJob {
+  id             BigInt                @id @default(autoincrement()) @db.UnsignedBigInt
+  orderId        BigInt                @map("order_id") @db.UnsignedBigInt
+  recipientPhone String                @map("recipient_phone") @db.VarChar(25)
+  eventType      NotificationEventType @map("event_type")
+  messageText    String                @map("message_text") @db.Text
+  status         NotificationJobStatus @default(PENDING)
+  attempts       Int                   @default(0) @db.UnsignedTinyInt
+  lastError      String?               @map("last_error") @db.Text
+  processedAt    DateTime?             @map("processed_at") @db.Timestamp(0)
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt      DateTime              @updatedAt @map("updated_at") @db.Timestamp(0)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([orderId], map: "idx_wa_notification_jobs_order_id")
+  @@index([status, createdAt], map: "idx_wa_notification_jobs_status_created")
+  @@map("wa_notification_jobs")
 }
