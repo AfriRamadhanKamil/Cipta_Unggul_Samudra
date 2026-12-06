@@ -109,3 +109,33 @@ Membuat label `database` dan 7 GitHub Issues pada repository `AfriRamadhanKamil/
 - **Pengujian (`BE-08`) & Pull Request:**
   - `npm.cmd run test:unit` (`2/2 PASS`), `npm.cmd run db:verify` (`4/4 PASS`), `npm.cmd run auth:verify` (`9/9 PASS`), `npm.cmd run backend:verify` (`8/8 PASS`).
   - Seluruh pekerjaan di-commit ke branch `backend` (`2f721ea`) dan diajukan melalui Pull Request `#25` (`backend` → `main`).
+
+---
+
+## 6. Fase 4 — Implementasi Frontend (`FE-01` s.d. `FE-08`)
+
+### A. Perancangan & GitHub Issues (`#26` s.d. `#33`)
+- Membuat label `frontend` dan 8 GitHub Issues pada repository `AfriRamadhanKamil/Cipta_Unggul_Samudra`:
+  1. `#26` — `[FE-01]` Inisialisasi Next.js TypeScript strict, design tokens, dan komponen dasar.
+  2. `#27` — `[FE-02]` API client Axios terpusat, refresh interceptor, dan Auth Provider.
+  3. `#28` — `[FE-03]` Login admin dan shell dashboard terlindungi.
+  4. `#29` — `[FE-04]` Komponen website publik.
+  5. `#30` — `[FE-05]` Homepage publik dengan SSR dan SEO lokal Bandung Raya.
+  6. `#31` — `[FE-06]` Manajemen unit dan wilayah.
+  7. `#32` — `[FE-07]` Manajemen konten, FAQ, pertanyaan bot, dan status WA Bot.
+  8. `#33` — `[FE-08]` Manajemen pesanan, build, dan verifikasi.
+
+### B. Implementasi Frontend
+- Membuat aplikasi Next.js App Router dengan TypeScript strict, Tailwind CSS, konfigurasi lint, dan design tokens.
+- Membuat komponen UI bersama untuk form, tabel, pagination, modal, konfirmasi, toast, skeleton, empty/error state, dan fallback gambar.
+- Membuat API client Axios bertipe untuk API `/api/v1`, penyimpanan access token di memori, refresh token single-flight, retry saat `401`, dan Auth Provider.
+- Membuat homepage publik SSR dengan metadata SEO lokal, katalog unit, cakupan wilayah, profil perusahaan, alur sewa, galeri, logo merek, FAQ, serta tautan WhatsApp.
+- Membuat login admin dan route dashboard terlindungi untuk pesanan, unit, wilayah, konten/dokumentasi, FAQ, pertanyaan bot, serta status dan QR WA Bot.
+- Menghubungkan form manajemen dengan API backend, termasuk upload gambar dan validasi file JPEG/PNG/WebP hingga 5 MB.
+- Menambahkan fallback untuk gambar seed yang tidak tersedia agar konten tetap dapat digunakan tanpa asset gambar.
+
+### C. Verifikasi & Pull Request
+- Pemeriksaan berhasil: `npm.cmd --prefix frontend run typecheck`, `npm.cmd --prefix frontend run lint`, dan `npm.cmd --prefix frontend run build`.
+- Smoke test homepage menampilkan data katalog dan wilayah, serta tidak mengalami horizontal overflow pada viewport mobile dan desktop.
+- Pengujian end-to-end dashboard yang memerlukan API lokal belum selesai karena backend tidak dapat dijangkau saat verifikasi terakhir.
+- Kode frontend di-commit ke branch `frontend` (`36a2638`) dan diajukan melalui Pull Request `#34` (`frontend` → `main`), yang menautkan issue `#26` s.d. `#33`.
