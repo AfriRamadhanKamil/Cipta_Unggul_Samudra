@@ -33,6 +33,15 @@ enum OrderStatus {
   COMPLETED
 }
 
+enum AuthAction {
+  REGISTER
+  LOGIN_SUCCESS
+  LOGIN_FAILED
+  REFRESH_SUCCESS
+  REFRESH_FAILED
+  LOGOUT
+}
+
 model User {
   id           BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
   name         String    @db.VarChar(100)
@@ -44,7 +53,9 @@ model User {
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamp(0)
   deletedAt    DateTime? @map("deleted_at") @db.Timestamp(0)
 
-  orders Order[]
+  orders        Order[]
+  refreshTokens RefreshToken[]
+  authLogs      AuthLog[]
 
   @@index([role], map: "idx_users_role")
   @@index([deletedAt], map: "idx_users_deleted_at")
@@ -233,4 +244,45 @@ model Faq {
   @@index([isPublished, sortOrder], map: "idx_faqs_published_sort")
   @@index([deletedAt], map: "idx_faqs_deleted_at")
   @@map("faqs")
+}
+
+model RefreshToken {
+  id                  BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  userId              BigInt    @map("user_id") @db.UnsignedBigInt
+  tokenHash           String    @unique(map: "idx_refresh_tokens_hash") @map("token_hash") @db.VarChar(64)
+  tokenFamily         String    @map("token_family") @db.VarChar(36)
+  isRevoked           Boolean   @default(false) @map("is_revoked")
+  revokedAt           DateTime? @map("revoked_at") @db.Timestamp(0)
+  replacedByTokenHash String?   @map("replaced_by_token_hash") @db.VarChar(64)
+  expiresAt           DateTime  @map("expires_at") @db.DateTime(0)
+  ipAddress           String?   @map("ip_address") @db.VarChar(45)
+  userAgent           String?   @map("user_agent") @db.VarChar(500)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamp(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([userId], map: "idx_refresh_tokens_user_id")
+  @@index([tokenFamily], map: "idx_refresh_tokens_family")
+  @@index([expiresAt, isRevoked], map: "idx_refresh_tokens_expires_revoked")
+  @@map("refresh_tokens")
+}
+
+model AuthLog {
+  id             BigInt     @id @default(autoincrement()) @db.UnsignedBigInt
+  userId         BigInt?    @map("user_id") @db.UnsignedBigInt
+  emailAttempted String?    @map("email_attempted") @db.VarChar(150)
+  action         AuthAction
+  ipAddress      String?    @map("ip_address") @db.VarChar(45)
+  userAgent      String?    @map("user_agent") @db.VarChar(500)
+  failureReason  String?    @map("failure_reason") @db.VarChar(150)
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamp(0)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([userId], map: "idx_auth_logs_user_id")
+  @@index([action, createdAt], map: "idx_auth_logs_action_created")
+  @@index([ipAddress], map: "idx_auth_logs_ip")
+  @@map("auth_logs")
 }
