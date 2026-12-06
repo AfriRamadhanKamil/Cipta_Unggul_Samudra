@@ -16,4 +16,21 @@ function createAuthRateLimiter() {
   });
 }
 
-module.exports = { createAuthRateLimiter };
+function createApiRateLimiter() {
+  return rateLimit({
+    windowMs: 60 * 1000,
+    max: 100,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (req, res) => {
+      res.status(429).json({
+        success: false,
+        message: 'Terlalu banyak permintaan. Silakan coba lagi nanti.',
+        data: null,
+        request_id: req.requestId || null,
+      });
+    },
+  });
+}
+
+module.exports = { createAuthRateLimiter, createApiRateLimiter };
