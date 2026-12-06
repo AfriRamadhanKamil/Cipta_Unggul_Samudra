@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+:root {
+  --brand-primary: #17324d;
+  --brand-primary-strong: #102438;
+  --brand-accent: #f2b632;
+  --surface: #ffffff;
+  --surface-muted: #f3f6f8;
+  --text-primary: #17212b;
+  --text-muted: #617181;
+  --status-success: #18794e;
+  --status-success-soft: #e7f5ec;
+  --status-warning: #9a5a00;
+  --status-warning-soft: #fff3d4;
+  --status-danger: #b42318;
+  --status-danger-soft: #fef0ef;
+  --status-danger-strong: #8f1d15;
+  --border: #d7e0e7;
+}
+
+@theme inline {
+  --color-brand-primary: var(--brand-primary);
+  --color-brand-primary-strong: var(--brand-primary-strong);
+  --color-brand-accent: var(--brand-accent);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-text-primary: var(--text-primary);
+  --color-text-muted: var(--text-muted);
+  --color-status-success: var(--status-success);
+  --color-status-success-soft: var(--status-success-soft);
+  --color-status-warning: var(--status-warning);
+  --color-status-warning-soft: var(--status-warning-soft);
+  --color-status-danger: var(--status-danger);
+  --color-status-danger-soft: var(--status-danger-soft);
+  --color-status-danger-strong: var(--status-danger-strong);
+  --color-border: var(--border);
+  --font-sans: Arial, Helvetica, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  background: var(--surface);
+  color: var(--text-primary);
+  font-family: Arial, Helvetica, sans-serif;
+  margin: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--brand-accent);
+  outline-offset: 2px;
+}
