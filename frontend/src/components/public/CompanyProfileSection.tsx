@@ -8,16 +8,22 @@ const commitments = [
 
 export function CompanyProfileSection() {
   return (
-    <section className="bg-brand-primary py-16 text-white sm:py-20">
-      <div className="mx-auto grid max-w-screen-xl gap-8 px-4 sm:px-6 lg:grid-cols-[1fr_1fr] lg:items-center">
+    <section id="perusahaan" className="scroll-mt-20 bg-brand-primary py-12 text-white sm:py-16 lg:py-20">
+      <div className="mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 lg:grid-cols-[1fr_1fr] lg:items-center lg:px-8">
         <div>
-          <p className="text-sm font-bold uppercase tracking-[0.16em] text-brand-accent">Tentang perusahaan</p>
-          <h2 className="mt-2 text-3xl font-extrabold sm:text-4xl">
-            Mitra kerja yang mengutamakan keselamatan dan kepastian.
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-accent">05 / Tentang Perusahaan</p>
+          <h2 className="mt-2 text-2xl font-bold text-white sm:text-[32px] sm:leading-[1.25]">
+            Peralatan yang sesuai. Pekerjaan lebih terencana.
           </h2>
           <p className="mt-5 leading-7 text-white/75">
-            PT. Cipta Unggul Lintas Samudra membantu kebutuhan sewa alat berat dengan
-            komunikasi yang jelas, perencanaan armada, dan dukungan operator berpengalaman.
+            PT. Cipta Unggul Lintas Samudra menyediakan layanan penyewaan crane, forklift, foco crane,
+            dan forklift elektrik untuk mendukung pekerjaan konstruksi, industri, logistik, pergudangan,
+            serta pemindahan mesin.
+          </p>
+          <p className="mt-4 leading-7 text-white/75">
+            Setiap pekerjaan memiliki kebutuhan berbeda. Diskusikan berat dan dimensi beban, ruang kerja,
+            akses kendaraan, durasi, serta jadwal. Rincian unit, operator, mobilisasi, dan biaya menjadi
+            bagian yang perlu diperiksa pada penawaran.
           </p>
         </div>
         <ul className="grid gap-3">

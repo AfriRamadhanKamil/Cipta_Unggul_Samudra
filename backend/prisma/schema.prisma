@@ -9,6 +9,7 @@ datasource db {
 
 enum UserRole {
   SUPER_ADMIN
+  MANAGER
   ADMIN
 }
 
@@ -77,26 +78,49 @@ model User {
 }
 
 model Unit {
-  id          BigInt       @id @default(autoincrement()) @db.UnsignedBigInt
-  name        String       @db.VarChar(120)
-  slug        String       @unique(map: "idx_units_slug") @db.VarChar(140)
-  category    UnitCategory
-  capacity    String       @db.VarChar(50)
-  description String?      @db.Text
-  imageUrl    String?      @map("image_url") @db.VarChar(500)
-  isAvailable Boolean      @default(true) @map("is_available")
-  sortOrder   Int          @default(0) @map("sort_order") @db.UnsignedInt
-  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamp(0)
-  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamp(0)
-  deletedAt   DateTime?    @map("deleted_at") @db.Timestamp(0)
+  id             BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  name           String    @db.VarChar(120)
+  slug           String    @unique(map: "idx_units_slug") @db.VarChar(140)
+  categoryId     BigInt    @map("category_id") @db.UnsignedBigInt
+  capacity       String    @db.VarChar(50)
+  capacityTons   Decimal?  @map("capacity_tons") @db.Decimal(8, 2)
+  maxLiftHeightM Decimal?  @map("max_lift_height_m") @db.Decimal(8, 2)
+  quantity       Int       @default(1) @db.UnsignedInt
+  dailyPrice     Decimal?  @map("daily_price") @db.Decimal(15, 2)
+  weeklyPrice    Decimal?  @map("weekly_price") @db.Decimal(15, 2)
+  monthlyPrice   Decimal?  @map("monthly_price") @db.Decimal(15, 2)
+  perJobPrice    Decimal?  @map("per_job_price") @db.Decimal(15, 2)
+  description    String?   @db.Text
+  imageUrl       String?   @map("image_url") @db.VarChar(500)
+  isAvailable    Boolean   @default(true) @map("is_available")
+  sortOrder      Int       @default(0) @map("sort_order") @db.UnsignedInt
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamp(0)
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamp(0)
 
-  botSessions BotSession[]
-  orders      Order[]
+  categoryDefinition UnitCategoryRecord @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  botSessions        BotSession[]
+  orders             Order[]
 
-  @@index([category, isAvailable], map: "idx_units_category_available")
+  @@index([categoryId, isAvailable], map: "idx_units_category_available")
   @@index([sortOrder], map: "idx_units_sort_order")
   @@index([deletedAt], map: "idx_units_deleted_at")
   @@map("units")
+}
+
+model UnitCategoryRecord {
+  id        BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  code      String    @unique(map: "idx_unit_categories_code") @db.VarChar(60)
+  name      String    @db.VarChar(100)
+  sortOrder Int       @default(0) @map("sort_order") @db.UnsignedInt
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamp(0)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamp(0)
+
+  units Unit[]
+
+  @@index([deletedAt], map: "idx_unit_categories_deleted_at")
+  @@map("unit_categories")
 }
 
 model Area {
@@ -173,6 +197,16 @@ model Order {
   quotedPrice       Decimal?      @map("quoted_price") @db.Decimal(15, 2)
   dpAmount          Decimal?      @map("dp_amount") @db.Decimal(15, 2)
   scheduledDate     DateTime?     @map("scheduled_date") @db.Date
+  scheduledEndDate  DateTime?     @map("scheduled_end_date") @db.Date
+  durationType      String?       @map("duration_type") @db.VarChar(20)
+  durationCount     Int           @default(1) @map("duration_count") @db.UnsignedInt
+  quantity          Int           @default(1) @db.UnsignedInt
+  projectLocation   String?       @map("project_location") @db.Text
+  projectLatitude   Decimal?      @map("project_latitude") @db.Decimal(10, 7)
+  projectLongitude  Decimal?      @map("project_longitude") @db.Decimal(10, 7)
+  distanceKm        Decimal?      @map("distance_km") @db.Decimal(10, 2)
+  rentalEstimate    Decimal?      @map("rental_estimate") @db.Decimal(15, 2)
+  towingEstimate    Decimal?      @map("towing_estimate") @db.Decimal(15, 2)
   adminNotes        String?       @map("admin_notes") @db.Text
   approvedAt        DateTime?     @map("approved_at") @db.Timestamp(0)
   createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamp(0)
@@ -188,10 +222,19 @@ model Order {
   @@index([unitId], map: "idx_orders_unit_id")
   @@index([areaId], map: "idx_orders_area_id")
   @@index([userId], map: "idx_orders_user_id")
+  @@index([unitId, status, scheduledDate, scheduledEndDate], map: "idx_orders_unit_schedule")
   @@index([status, createdAt], map: "idx_orders_status_created")
   @@index([customerPhone], map: "idx_orders_customer_phone")
   @@index([deletedAt], map: "idx_orders_deleted_at")
   @@map("orders")
+}
+
+model AppSetting {
+  key       String   @id @db.VarChar(100)
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamp(0)
+
+  @@map("app_settings")
 }
 
 model OrderAnswer {

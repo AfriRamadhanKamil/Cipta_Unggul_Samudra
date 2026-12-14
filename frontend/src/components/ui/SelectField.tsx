@@ -13,6 +13,7 @@ export function SelectField({
   error,
   id,
   className = "",
+  required,
   children,
   ...props
 }: SelectFieldProps) {
@@ -23,14 +24,15 @@ export function SelectField({
   return (
     <div className="grid gap-1.5">
       <label htmlFor={selectId} className="text-sm font-medium text-text-primary">
-        {label}
+        {label}{required ? <span className="ml-1 text-status-danger" aria-hidden="true">*</span> : null}
       </label>
       <select
         {...props}
         id={selectId}
+        required={required}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? errorId : undefined}
-        className={`min-h-[44px] w-full rounded-lg border border-border bg-surface px-3 py-2 text-text-primary ${className}`}
+        className={`min-h-11 w-full rounded-lg border border-border-strong bg-surface px-3.5 py-2 text-sm text-text-primary focus:border-2 focus:border-brand-accent focus:ring-4 focus:ring-brand-accent/20 ${className}`}
       >
         {children}
       </select>

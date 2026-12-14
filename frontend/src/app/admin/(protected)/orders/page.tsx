@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ClipboardList, Eye } from "lucide-react";
+import { ClipboardList, Download, Eye, MessageCircle } from "lucide-react";
 import { PageHeading } from "@/components/admin/PageHeading";
 import { OrderStatusForm } from "@/components/admin/OrderStatusForm";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
@@ -20,7 +20,7 @@ import { useAsyncQuery } from "@/hooks/useAsyncQuery";
 import { useDebounce } from "@/hooks/useDebounce";
 import { getApiErrorMessage } from "@/lib/api_client";
 import { useToast } from "@/components/ui/ToastProvider";
-import { orderService } from "@/services/api.service";
+import { contactService, orderService } from "@/services/api.service";
 import type { OrderItem, OrderStatus, UpdateOrderStatusPayload } from "@/types/order.types";
 
 const pageSize = 10;
@@ -41,15 +41,6 @@ const statusVariants: Record<OrderStatus, BadgeVariant> = {
   COMPLETED: "success",
 };
 
-function formatCurrency(value: number | null): string {
-  if (value === null) return "—";
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
 function formatDate(value: string): string {
   return new Date(value).toLocaleString("id-ID", {
     dateStyle: "medium",
@@ -59,6 +50,10 @@ function formatDate(value: string): string {
 
 export default function OrdersPage() {
   const toast = useToast();
+  const whatsappNumberQuery = useAsyncQuery(
+    "admin-whatsapp-number-orders",
+    contactService.getAdminWhatsappNumber,
+  );
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"ALL" | OrderStatus>("ALL");
   const [page, setPage] = useState(1);
@@ -66,6 +61,7 @@ export default function OrdersPage() {
   const [actionOrder, setActionOrder] = useState<OrderItem | null>(null);
   const [pendingUpdate, setPendingUpdate] = useState<UpdateOrderStatusPayload | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const debouncedSearch = useDebounce(search);
   const queryKey = `orders:${page}:${status}:${debouncedSearch}`;
   const query = useAsyncQuery(queryKey, () =>
@@ -93,6 +89,49 @@ export default function OrdersPage() {
       setPendingUpdate(null);
     } finally {
       setIsSaving(false);
+    }
+  }
+
+  async function exportExcel(openWhatsApp: boolean) {
+    let chatWindow: Window | null = null;
+    if (openWhatsApp) {
+      const operatorNumber = whatsappNumberQuery.data?.whatsapp_number ?? "";
+      if (!operatorNumber) {
+        toast.error("Nomor WhatsApp operator belum dikonfigurasi.");
+        return;
+      }
+      const message = "Halo operator, saya mengirimkan file rekap pesanan masuk. File Excel akan saya lampirkan setelah terunduh.";
+      chatWindow = window.open(
+        `https://wa.me/${operatorNumber.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`,
+        "_blank",
+        "noopener,noreferrer",
+      );
+    }
+
+    setIsExporting(true);
+    try {
+      const file = await orderService.exportExcel({
+        search: debouncedSearch.trim() || undefined,
+        status: status === "ALL" ? undefined : status,
+      });
+      const objectUrl = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = `pesanan-masuk-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      toast.success(
+        openWhatsApp
+          ? "File Excel terunduh. Lampirkan file tersebut di chat WhatsApp yang dibuka."
+          : "File Excel pesanan berhasil diunduh.",
+      );
+    } catch (reason: unknown) {
+      chatWindow?.close();
+      toast.error(getApiErrorMessage(reason));
+    } finally {
+      setIsExporting(false);
     }
   }
 
@@ -140,9 +179,9 @@ export default function OrdersPage() {
           <Button type="button" variant="ghost" aria-label={`Detail ${order.order_code}`} onClick={() => setDetail(order)}>
             <Eye aria-hidden="true" size={17} /> <span className="sr-only">Detail</span>
           </Button>
-          {order.status !== "COMPLETED" && (
+          {order.status === "PENDING" && (
             <Button type="button" variant="secondary" onClick={() => setActionOrder(order)}>
-              <ClipboardList aria-hidden="true" size={17} /> Proses
+              <ClipboardList aria-hidden="true" size={17} /> Terima / Tolak
             </Button>
           )}
         </div>
@@ -154,7 +193,17 @@ export default function OrdersPage() {
     <>
       <PageHeading
         title="Pesanan masuk"
-        description="Tinjau permintaan pelanggan, susun penawaran, dan perbarui status pemesanan."
+        description="Tinjau permintaan pelanggan untuk memperbarui ketersediaan unit."
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" isLoading={isExporting} onClick={() => void exportExcel(false)}>
+              <Download aria-hidden="true" size={17} /> Download Excel
+            </Button>
+            <Button type="button" variant="secondary" isLoading={isExporting} onClick={() => void exportExcel(true)}>
+              <MessageCircle aria-hidden="true" size={17} /> Excel & WhatsApp
+            </Button>
+          </div>
+        }
       />
       <div className="mb-5 grid gap-4 rounded-xl border border-border bg-surface p-4 md:grid-cols-[1fr_15rem]">
         <InputField
@@ -191,8 +240,9 @@ export default function OrdersPage() {
               <div><dt className="text-xs text-text-muted">Unit</dt><dd>{detail.unit?.name ?? detail.requested_category ?? "Belum ditentukan"}</dd></div>
               <div><dt className="text-xs text-text-muted">Wilayah</dt><dd>{detail.area?.name ?? "Belum ditentukan"}</dd></div>
               <div><dt className="text-xs text-text-muted">Status</dt><dd><Badge variant={statusVariants[detail.status]}>{statusNames[detail.status]}</Badge></dd></div>
-              <div><dt className="text-xs text-text-muted">Penawaran / DP</dt><dd>{formatCurrency(detail.quoted_price)} / {formatCurrency(detail.dp_amount)}</dd></div>
-              <div><dt className="text-xs text-text-muted">Jadwal</dt><dd>{detail.scheduled_date ? new Date(detail.scheduled_date).toLocaleDateString("id-ID") : "—"}</dd></div>
+              <div><dt className="text-xs text-text-muted">Jadwal</dt><dd>{detail.scheduled_date ? new Date(detail.scheduled_date).toLocaleDateString("id-ID") : "—"} – {detail.scheduled_end_date ? new Date(detail.scheduled_end_date).toLocaleDateString("id-ID") : "—"}</dd></div>
+              <div><dt className="text-xs text-text-muted">Jumlah & durasi</dt><dd>{detail.quantity} unit · {detail.duration_count} {detail.duration_type ?? "periode"}</dd></div>
+              <div className="sm:col-span-2"><dt className="text-xs text-text-muted">Lokasi proyek</dt><dd>{detail.project_location || "—"}{detail.distance_km !== null ? ` · ${detail.distance_km} km dari pool` : ""}</dd></div>
               <div><dt className="text-xs text-text-muted">Diproses oleh</dt><dd>{detail.processed_by?.name ?? "Belum diproses"}</dd></div>
               <div className="sm:col-span-2"><dt className="text-xs text-text-muted">Catatan admin</dt><dd>{detail.admin_notes || "—"}</dd></div>
             </dl>

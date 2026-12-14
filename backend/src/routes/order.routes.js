@@ -12,8 +12,9 @@ const publicOrderRouter = express.Router();
 publicOrderRouter.post('/', validateBody(createOrderSchema), orderController.createOrder);
 
 const adminOrderRouter = express.Router();
-adminOrderRouter.use(authenticate, authorizeRoles('SUPER_ADMIN', 'ADMIN'));
+adminOrderRouter.use(authenticate, authorizeRoles('SUPER_ADMIN', 'MANAGER', 'ADMIN'));
 adminOrderRouter.get('/', orderController.listOrders);
+adminOrderRouter.get('/export', orderController.exportOrders);
 adminOrderRouter.get('/:id', orderController.getOrderById);
 adminOrderRouter.patch(
   '/:id/status',

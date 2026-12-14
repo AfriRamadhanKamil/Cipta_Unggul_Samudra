@@ -49,6 +49,8 @@ async function runBackendTests() {
       '/api/v1/documentations',
       '/api/v1/brand-logos',
       '/api/v1/faqs',
+      '/api/v1/unit-categories',
+      '/api/v1/contact/whatsapp-number',
     ]) {
       const r = await request(app).get(ep);
       assert.equal(r.status, 200, `${ep} harus 200`);
@@ -73,13 +75,24 @@ async function runBackendTests() {
     console.log('PASS [Test 3]: Proteksi admin (401) & Zod strict (422) valid.');
 
     // Test 4: Admin CRUD & Soft Delete
+    const categoriesRes = await request(app)
+      .get('/api/v1/admin/unit-categories')
+      .set('Authorization', `Bearer ${token}`);
+    assert.equal(categoriesRes.status, 200);
+    const forkliftCategory = categoriesRes.body.data.find((category) => category.code === 'FORKLIFT');
+    assert.ok(forkliftCategory, 'Kategori seed FORKLIFT harus tersedia');
+
     const createUnitRes = await request(app)
       .post('/api/v1/admin/units')
       .set('Authorization', `Bearer ${token}`)
       .send({
         name: `Test Crane ${Date.now()}`,
-        category: 'CRANE',
+        category_id: forkliftCategory.id,
         capacity: '15 Ton',
+        capacity_tons: 15,
+        max_lift_height_m: 12,
+        quantity: 2,
+        prices: { daily: 1000000, weekly: 5000000, monthly: null, per_job: null },
         is_available: true,
       });
     assert.equal(createUnitRes.status, 201);
@@ -134,6 +147,12 @@ async function runBackendTests() {
       customer_name: 'PT Uji Backend',
       customer_phone: '628111222333',
       requested_category: 'FORKLIFT',
+      scheduled_date: '2026-12-10',
+      scheduled_end_date: '2026-12-11',
+      duration_type: 'daily',
+      duration_count: 2,
+      quantity: 1,
+      project_location: 'Jl. Uji Backend, Cimahi',
       answers: [
         {
           step_order: 1,
@@ -160,45 +179,50 @@ async function runBackendTests() {
     const orderConflict = await request(app)
       .post('/api/v1/orders')
       .set('Idempotency-Key', idempotencyKey)
-      .send({ customer_phone: '628999888777' });
+      .send({ ...orderPayload, customer_phone: '628999888777' });
     assert.equal(orderConflict.status, 409, 'Idempotency-Key sama beda payload harus 409');
     console.log('PASS [Test 6]: POST /api/v1/orders & Idempotency-Key terverifikasi.');
 
-    // Test 7: Approval Order & Background Job (BOT-04)
+    // Test 7: Approval order does not invoke the retired WhatsApp bot/outbox flow.
+    const invalidDecisionRes = await request(app)
+      .patch(`/api/v1/admin/orders/${createdOrderId}/status`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ status: 'COMPLETED' });
+    assert.equal(invalidDecisionRes.status, 422, 'Status selain diterima/ditolak harus ditolak');
+
     const approveRes = await request(app)
       .patch(`/api/v1/admin/orders/${createdOrderId}/status`)
       .set('Authorization', `Bearer ${token}`)
       .send({
         status: 'APPROVED',
-        quoted_price: 2500000,
-        dp_amount: 500000,
-        scheduled_date: '2026-12-10',
         admin_notes: 'Unit siap dikirim pukul 08.00',
       });
     assert.equal(approveRes.status, 200);
     assert.equal(approveRes.body.data.status, 'APPROVED');
-    assert.equal(approveRes.body.data.quoted_price, 2500000);
 
-    // Tunggu sebentar agar setImmediate background worker selesai memproses outbox
-    await new Promise((r) => setTimeout(r, 250));
+    const secondDecisionRes = await request(app)
+      .patch(`/api/v1/admin/orders/${createdOrderId}/status`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ status: 'REJECTED' });
+    assert.equal(secondDecisionRes.status, 422, 'Keputusan permintaan tidak dapat diubah kembali');
+
     const jobs = await prisma.waNotificationJob.findMany({
       where: { orderId: BigInt(createdOrderId) },
       select: { eventType: true, status: true },
     });
-    assert.ok(
-      jobs.some((j) => j.eventType === 'ORDER_APPROVED'),
-      'Outbox job ORDER_APPROVED harus tercatat'
-    );
-    console.log('PASS [Test 7]: Approval order & background job outbox terverifikasi.');
+    assert.equal(jobs.length, 0, 'Alur baru tidak membuat pesan WhatsApp bot otomatis');
+    console.log('PASS [Test 7]: Pesanan dapat diproses tanpa WhatsApp Bot.');
 
-    // Test 8: Status WA Bot (ADM-07)
-    const waStatusRes = await request(app)
-      .get('/api/v1/admin/wa-bot/status')
+    // Test 8: Admin dapat mengekspor semua pesanan sebagai workbook Excel.
+    const exportRes = await request(app)
+      .get('/api/v1/admin/orders/export')
       .set('Authorization', `Bearer ${token}`);
-    assert.equal(waStatusRes.status, 200);
-    assert.equal(waStatusRes.body.success, true);
-    assert.ok('connection_status' in waStatusRes.body.data);
-    console.log('PASS [Test 8]: Kontrak status WA Bot (ADM-07) terverifikasi.');
+    assert.equal(exportRes.status, 200);
+    assert.match(
+      exportRes.headers['content-type'],
+      /application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet/
+    );
+    console.log('PASS [Test 8]: Export pesanan menghasilkan file Excel.');
   } finally {
     for (const p of uploadedPaths) {
       await fs.unlink(p).catch(() => {});

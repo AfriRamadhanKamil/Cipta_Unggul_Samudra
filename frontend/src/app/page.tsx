@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { PublicHome } from "@/components/public/PublicHome";
 import { getPublicCatalog } from "@/services/public_catalog.service";
 
-const pageTitle = "Sewa Crane & Forklift Bandung Raya | PT. Cipta Unggul Lintas Samudra";
+const pageTitle = "Sewa Crane & Forklift Bandung – Fajar | PT. Cipta Unggul Lintas Samudra";
 const pageDescription =
-  "Sewa Forklift Bandung dan Sewa Crane Cimahi dengan operator SIO, izin SILO, armada terawat, dan layanan 24 jam.";
+  "Sewa Crane dan Forklift Bandung untuk gudang, pabrik, atau proyek konstruksi. Konsultasi unit, berat beban, lokasi, jadwal, dan mobilisasi dengan Pak Fajar.";
 
 export const metadata: Metadata = {
   title: pageTitle,

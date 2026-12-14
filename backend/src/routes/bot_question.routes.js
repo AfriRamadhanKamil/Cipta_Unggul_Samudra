@@ -10,7 +10,7 @@ const {
 } = require('../validators/bot_question.validator');
 
 const router = express.Router();
-router.use(authenticate, authorizeRoles('SUPER_ADMIN', 'ADMIN'));
+router.use(authenticate, authorizeRoles('SUPER_ADMIN', 'MANAGER', 'ADMIN'));
 
 router.get('/', botQuestionController.listQuestions);
 router.post('/', validateBody(createBotQuestionSchema), botQuestionController.createQuestion);

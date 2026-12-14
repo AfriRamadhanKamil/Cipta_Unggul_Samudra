@@ -4,6 +4,7 @@ import { useAsyncQuery } from "@/hooks/useAsyncQuery";
 import {
   areaService,
   brandLogoService,
+  contactService,
   documentationService,
   faqService,
   unitService,
@@ -20,6 +21,7 @@ import { GalleryAndBrandsSection } from "@/components/public/GalleryAndBrandsSec
 import { FaqSection } from "@/components/public/FaqSection";
 import { PublicFooter } from "@/components/public/PublicFooter";
 import { FloatingWaButton } from "@/components/public/FloatingWaButton";
+import { RentalInquiryProvider } from "@/components/public/RentalInquiryFlow";
 
 export function PublicHome({ initial }: { initial: PublicCatalog }) {
   const units = useAsyncQuery(
@@ -49,11 +51,26 @@ export function PublicHome({ initial }: { initial: PublicCatalog }) {
     async () => (await faqService.listPublic({ page: 1, limit: 100, sort_by: "sort_order", order: "asc" })).items,
     initial.errors.faqs ? undefined : initial.faqs,
   );
+  const whatsapp = useAsyncQuery(
+    "public-whatsapp-number",
+    contactService.getPublicWhatsappNumber,
+  );
 
   return (
-    <>
+    <RentalInquiryProvider
+      units={units.data ?? []}
+      areas={areas.data ?? []}
+      whatsappNumber={whatsapp.data?.whatsapp_number ?? ""}
+    >
+      <>
+      <a
+        href="#konten-utama"
+        className="fixed left-4 top-4 z-[100] -translate-y-24 rounded-lg bg-white px-4 py-3 font-semibold text-brand-primary shadow-lg transition-transform focus:translate-y-0"
+      >
+        Lewati ke konten utama
+      </a>
       <PublicHeader />
-      <main>
+      <main id="konten-utama">
         <HeroSection />
         <UnitCatalogSection
           units={units.data ?? []}
@@ -89,6 +106,7 @@ export function PublicHome({ initial }: { initial: PublicCatalog }) {
       </main>
       <PublicFooter areas={areas.data ?? []} />
       <FloatingWaButton />
-    </>
+      </>
+    </RentalInquiryProvider>
   );
 }

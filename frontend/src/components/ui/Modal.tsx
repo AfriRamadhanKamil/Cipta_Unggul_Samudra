@@ -34,7 +34,7 @@ export function Modal({ open, title, onClose, children, size = "md" }: ModalProp
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
-        className={`my-auto w-full rounded-2xl bg-surface p-5 shadow-xl sm:p-6 ${size === "lg" ? "max-w-3xl" : "max-w-xl"}`}
+        className={`my-auto w-full rounded-2xl border-t-4 border-t-brand-accent bg-surface p-5 shadow-[0_10px_25px_-5px_rgba(15,23,42,0.08)] sm:p-6 ${size === "lg" ? "max-w-3xl" : "max-w-xl"}`}
       >
         <div className="mb-5 flex items-start justify-between gap-4">
           <h2 id="modal-title" className="text-xl font-bold text-brand-primary">

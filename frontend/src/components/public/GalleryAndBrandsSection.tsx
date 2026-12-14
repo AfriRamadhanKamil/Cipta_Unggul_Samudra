@@ -25,11 +25,15 @@ export function GalleryAndBrandsSection({
   onRetryBrands: () => void;
 }) {
   return (
-    <section id="galeri" className="scroll-mt-20 bg-surface-muted py-16 sm:py-20">
-      <div className="mx-auto grid max-w-screen-xl gap-12 px-4 sm:px-6">
+    <section id="galeri" className="scroll-mt-20 bg-surface-muted py-12 sm:py-16 lg:py-20">
+      <div className="mx-auto grid max-w-7xl gap-12 px-4 sm:px-6 lg:px-8">
         <div>
-          <p className="text-sm font-bold uppercase tracking-[0.16em] text-status-warning">Dokumentasi</p>
-          <h2 className="mt-2 text-3xl font-extrabold text-brand-primary sm:text-4xl">Aktivitas di lapangan</h2>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-accent-strong">07 / Dokumentasi Alat</p>
+          <h2 className="mt-2 text-2xl font-bold text-brand-primary sm:text-[32px] sm:leading-[1.25]">Dokumentasi alat di lapangan.</h2>
+          <p className="mt-3 max-w-2xl text-text-muted">
+            Dokumentasi dari halaman Cipta Unggul Samudra. Tanyakan spesifikasi serta unit yang dapat
+            dijadwalkan untuk kebutuhan Anda.
+          </p>
           <div className="mt-7">
             {documentationError ? (
               <ErrorState message={documentationError} onRetry={onRetryDocumentations} />
@@ -60,8 +64,6 @@ export function GalleryAndBrandsSection({
           </div>
         </div>
         <div>
-          <p className="text-sm font-bold uppercase tracking-[0.16em] text-status-warning">Brand pilihan</p>
-          <h2 className="mt-2 text-2xl font-extrabold text-brand-primary">Merek yang mendukung armada</h2>
           <div className="mt-6">
             {brandError ? (
               <ErrorState message={brandError} onRetry={onRetryBrands} />

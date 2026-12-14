@@ -1,6 +1,5 @@
 const crypto = require('node:crypto');
 const defaultOrderRepository = require('../repositories/order.repository');
-const { enqueueWaNotification } = require('../jobs/wa_notification.worker');
 const { AppError } = require('../middlewares/error_handler');
 const { parseListQuery, buildPaginationMeta } = require('../utils/pagination');
 const { toIdString, toMoneyNumber } = require('../utils/dto');
@@ -17,6 +16,16 @@ function toOrderDto(o) {
     quoted_price: toMoneyNumber(o.quotedPrice),
     dp_amount: toMoneyNumber(o.dpAmount),
     scheduled_date: o.scheduledDate,
+    scheduled_end_date: o.scheduledEndDate,
+    duration_type: o.durationType,
+    duration_count: o.durationCount,
+    quantity: o.quantity,
+    project_location: o.projectLocation,
+    project_latitude: o.projectLatitude === null ? null : Number(o.projectLatitude),
+    project_longitude: o.projectLongitude === null ? null : Number(o.projectLongitude),
+    distance_km: o.distanceKm === null ? null : Number(o.distanceKm),
+    rental_estimate: toMoneyNumber(o.rentalEstimate),
+    towing_estimate: toMoneyNumber(o.towingEstimate),
     admin_notes: o.adminNotes,
     approved_at: o.approvedAt,
     created_at: o.createdAt,
@@ -26,7 +35,8 @@ function toOrderDto(o) {
           id: toIdString(o.unit.id),
           name: o.unit.name,
           slug: o.unit.slug,
-          category: o.unit.category,
+          category: o.unit.categoryDefinition.code,
+          category_name: o.unit.categoryDefinition.name,
           capacity: o.unit.capacity,
         }
       : null,
@@ -62,10 +72,29 @@ function generateOrderCode() {
   return `ORD-${datePart}-${randPart}`;
 }
 
+function buildOrderWhere(query) {
+  const where = {};
+  if (
+    query.status &&
+    ['PENDING', 'APPROVED', 'REJECTED', 'RESCHEDULED', 'COMPLETED'].includes(query.status)
+  ) {
+    where.status = query.status;
+  }
+  if (query.unit_id) where.unitId = BigInt(query.unit_id);
+  if (query.area_id) where.areaId = BigInt(query.area_id);
+  if (query.search) {
+    const search = String(query.search).trim();
+    where.OR = [
+      { orderCode: { contains: search } },
+      { customerPhone: { contains: search } },
+      { customerName: { contains: search } },
+    ];
+  }
+  return where;
+}
+
 function createOrderService({
   orderRepository = defaultOrderRepository,
-  enqueueJob = enqueueWaNotification,
-  waNotifier = undefined,
 } = {}) {
   const allowedSortFields = {
     created_at: 'createdAt',
@@ -80,19 +109,7 @@ function createOrderService({
       defaultOrder: 'desc',
     });
 
-    const where = {};
-    if (
-      query.status &&
-      ['PENDING', 'APPROVED', 'REJECTED', 'RESCHEDULED', 'COMPLETED'].includes(query.status)
-    ) {
-      where.status = query.status;
-    }
-    if (query.unit_id) where.unitId = BigInt(query.unit_id);
-    if (query.area_id) where.areaId = BigInt(query.area_id);
-    if (query.search) {
-      const s = String(query.search).trim();
-      where.OR = [{ orderCode: { contains: s } }, { customerPhone: { contains: s } }];
-    }
+    const where = buildOrderWhere(query);
 
     const { items, total } = await orderRepository.findMany({
       where,
@@ -105,6 +122,22 @@ function createOrderService({
       items: items.map(toOrderDto),
       meta: buildPaginationMeta({ page, limit, total }),
     };
+  }
+
+  async function exportOrders(query) {
+    const where = buildOrderWhere(query);
+    const rows = [];
+    const batchSize = 500;
+    for (let skip = 0; ; skip += batchSize) {
+      const { items } = await orderRepository.findMany({
+        where,
+        skip,
+        take: batchSize,
+        orderBy: { createdAt: 'desc' },
+      });
+      rows.push(...items.map(toOrderDto));
+      if (items.length < batchSize) return rows;
+    }
   }
 
   async function getOrderById(id) {
@@ -147,13 +180,24 @@ function createOrderService({
         unitId: payload.unit_id ? BigInt(payload.unit_id) : null,
         areaId: payload.area_id ? BigInt(payload.area_id) : null,
         requestedCategory: payload.requested_category ?? null,
+        scheduledDate: payload.scheduled_date
+          ? new Date(`${payload.scheduled_date}T00:00:00.000Z`)
+          : null,
+        scheduledEndDate: payload.scheduled_end_date
+          ? new Date(`${payload.scheduled_end_date}T00:00:00.000Z`)
+          : null,
+        durationType: payload.duration_type ?? null,
+        durationCount: payload.duration_count ?? 1,
+        quantity: payload.quantity ?? 1,
+        projectLocation: payload.project_location ?? null,
+        projectLatitude: payload.project_latitude ?? null,
+        projectLongitude: payload.project_longitude ?? null,
+        distanceKm: payload.distance_km ?? null,
+        rentalEstimate: payload.rental_estimate ?? null,
+        towingEstimate: payload.towing_estimate ?? null,
         status: 'PENDING',
       },
       answers: payload.answers || [],
-      notificationData: {
-        recipientPhone: payload.customer_phone,
-        messageText: `Terima kasih, pesanan ${orderCode} telah diterima dan sedang diperiksa oleh admin.`,
-      },
       idempotencyRecord: idempotencyKey
         ? {
             key: idempotencyKey,
@@ -169,8 +213,6 @@ function createOrderService({
       }),
     });
 
-    enqueueJob(jobId, waNotifier ? { waNotifier } : {});
-
     return {
       replayed: false,
       statusCode: 201,
@@ -184,49 +226,26 @@ function createOrderService({
       throw new AppError(404, 'Pesanan tidak ditemukan');
     }
 
-    if (existing.status === 'COMPLETED' && payload.status !== 'COMPLETED') {
-      throw new AppError(422, 'Pesanan yang sudah COMPLETED tidak dapat diubah statusnya');
+    if (existing.status !== 'PENDING') {
+      throw new AppError(422, 'Permintaan yang sudah diputuskan tidak dapat diubah kembali');
+    }
+    if (!['APPROVED', 'REJECTED'].includes(payload.status)) {
+      throw new AppError(422, 'Status hanya dapat diterima atau ditolak');
     }
 
     const updateData = {
       status: payload.status,
       userId: BigInt(adminUserId),
     };
-    if (payload.quoted_price !== undefined) updateData.quotedPrice = payload.quoted_price;
-    if (payload.dp_amount !== undefined) updateData.dpAmount = payload.dp_amount;
-    if (payload.scheduled_date !== undefined) {
-      updateData.scheduledDate = payload.scheduled_date
-        ? new Date(`${payload.scheduled_date}T00:00:00.000Z`)
-        : null;
-    }
     if (payload.admin_notes !== undefined) updateData.adminNotes = payload.admin_notes;
     if (payload.status === 'APPROVED' && !existing.approvedAt) {
       updateData.approvedAt = new Date();
     }
 
-    let notificationData = null;
-    if (['APPROVED', 'REJECTED', 'RESCHEDULED'].includes(payload.status)) {
-      const eventMap = {
-        APPROVED: 'ORDER_APPROVED',
-        REJECTED: 'ORDER_REJECTED',
-        RESCHEDULED: 'ORDER_RESCHEDULED',
-      };
-      notificationData = {
-        recipientPhone: existing.customerPhone,
-        eventType: eventMap[payload.status],
-        messageText: `Status pesanan ${existing.orderCode} diperbarui menjadi ${payload.status}. ${payload.admin_notes || ''}`.trim(),
-      };
-    }
-
     const { order, jobId } = await orderRepository.updateOrderStatusWithOutboxTransaction({
       orderId: id,
       updateData,
-      notificationData,
     });
-
-    if (jobId) {
-      enqueueJob(jobId, waNotifier ? { waNotifier } : {});
-    }
 
     return toOrderDto(order);
   }
@@ -241,6 +260,7 @@ function createOrderService({
 
   return {
     listOrders,
+    exportOrders,
     getOrderById,
     createOrder,
     updateOrderStatus,

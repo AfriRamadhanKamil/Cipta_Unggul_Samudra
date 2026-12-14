@@ -10,11 +10,12 @@ const {
 } = require('../validators/unit.validator');
 
 const publicUnitRouter = express.Router();
+publicUnitRouter.get('/availability', unitController.getAvailability);
 publicUnitRouter.get('/', unitController.listUnits);
 publicUnitRouter.get('/:slug', unitController.getUnitBySlug);
 
 const adminUnitRouter = express.Router();
-adminUnitRouter.use(authenticate, authorizeRoles('SUPER_ADMIN', 'ADMIN'));
+adminUnitRouter.use(authenticate, authorizeRoles('SUPER_ADMIN', 'MANAGER', 'ADMIN'));
 adminUnitRouter.get('/', unitController.listUnits);
 adminUnitRouter.post('/', validateBody(createUnitSchema), unitController.createUnit);
 adminUnitRouter.put('/:id', validateBody(updateUnitSchema), unitController.updateUnit);
