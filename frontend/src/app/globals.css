@@ -1,30 +1,41 @@
 @import "tailwindcss";
 
 :root {
-  --brand-primary: #17324d;
-  --brand-primary-strong: #102438;
-  --brand-accent: #f2b632;
+  --brand-primary: #0f172a;
+  --brand-primary-strong: #1e293b;
+  --brand-accent: #f59e0b;
+  --brand-accent-strong: #d97706;
+  --brand-accent-soft: #fef3c7;
+  --whatsapp: #25d366;
+  --whatsapp-hover: #1ebe5d;
   --surface: #ffffff;
-  --surface-muted: #f3f6f8;
-  --text-primary: #17212b;
-  --text-muted: #617181;
-  --status-success: #18794e;
-  --status-success-soft: #e7f5ec;
-  --status-warning: #9a5a00;
-  --status-warning-soft: #fff3d4;
-  --status-danger: #b42318;
-  --status-danger-soft: #fef0ef;
-  --status-danger-strong: #8f1d15;
-  --border: #d7e0e7;
+  --surface-muted: #f8fafc;
+  --text-primary: #0f172a;
+  --text-body: #334155;
+  --text-muted: #64748b;
+  --status-success: #16a34a;
+  --status-success-soft: #dcfce7;
+  --status-warning: #f59e0b;
+  --status-warning-soft: #fef3c7;
+  --status-danger: #dc2626;
+  --status-danger-soft: #fee2e2;
+  --status-danger-strong: #b91c1c;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
 }
 
 @theme inline {
   --color-brand-primary: var(--brand-primary);
   --color-brand-primary-strong: var(--brand-primary-strong);
   --color-brand-accent: var(--brand-accent);
+  --color-brand-accent-strong: var(--brand-accent-strong);
+  --color-brand-accent-soft: var(--brand-accent-soft);
+  --color-whatsapp: var(--whatsapp);
+  --color-whatsapp-hover: var(--whatsapp-hover);
   --color-surface: var(--surface);
   --color-surface-muted: var(--surface-muted);
   --color-text-primary: var(--text-primary);
+  --color-text-body: var(--text-body);
   --color-text-muted: var(--text-muted);
   --color-status-success: var(--status-success);
   --color-status-success-soft: var(--status-success-soft);
@@ -34,7 +45,9 @@
   --color-status-danger-soft: var(--status-danger-soft);
   --color-status-danger-strong: var(--status-danger-strong);
   --color-border: var(--border);
-  --font-sans: Arial, Helvetica, sans-serif;
+  --color-border-strong: var(--border-strong);
+  --font-sans: "Inter", Arial, Helvetica, sans-serif;
+  --font-heading: "Plus Jakarta Sans", "Inter", Arial, Helvetica, sans-serif;
 }
 
 * {
@@ -42,14 +55,32 @@
 }
 
 body {
-  background: var(--surface);
-  color: var(--text-primary);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--surface-muted);
+  color: var(--text-body);
+  font-family: var(--font-inter), "Inter", Arial, Helvetica, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
   margin: 0;
 }
 
 html {
   scroll-behavior: smooth;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  color: var(--text-primary);
+  font-family: var(--font-plus-jakarta), "Plus Jakarta Sans", "Inter", Arial, Helvetica, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+::selection {
+  background: var(--brand-accent-soft);
+  color: var(--text-primary);
 }
 
 button,

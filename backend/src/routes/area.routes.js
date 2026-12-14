@@ -9,7 +9,7 @@ const publicAreaRouter = express.Router();
 publicAreaRouter.get('/', areaController.listAreas);
 
 const adminAreaRouter = express.Router();
-adminAreaRouter.use(authenticate, authorizeRoles('SUPER_ADMIN', 'ADMIN'));
+adminAreaRouter.use(authenticate, authorizeRoles('SUPER_ADMIN', 'MANAGER', 'ADMIN'));
 adminAreaRouter.get('/', areaController.listAreas);
 adminAreaRouter.post('/', validateBody(createAreaSchema), areaController.createArea);
 adminAreaRouter.put('/:id', validateBody(updateAreaSchema), areaController.updateArea);

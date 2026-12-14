@@ -1,4 +1,5 @@
 const { prisma } = require('../config/prisma');
+const { AppError } = require('../middlewares/error_handler');
 
 const orderDetailSelect = {
   id: true,
@@ -10,12 +11,28 @@ const orderDetailSelect = {
   quotedPrice: true,
   dpAmount: true,
   scheduledDate: true,
+  scheduledEndDate: true,
+  durationType: true,
+  durationCount: true,
+  quantity: true,
+  projectLocation: true,
+  projectLatitude: true,
+  projectLongitude: true,
+  distanceKm: true,
+  rentalEstimate: true,
+  towingEstimate: true,
   adminNotes: true,
   approvedAt: true,
   createdAt: true,
   updatedAt: true,
   unit: {
-    select: { id: true, name: true, slug: true, category: true, capacity: true },
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      capacity: true,
+      categoryDefinition: { select: { code: true, name: true } },
+    },
   },
   area: {
     select: { id: true, name: true, slug: true },
@@ -73,7 +90,7 @@ async function findIdempotencyKey(key) {
 async function createOrderWithOutboxTransaction({
   orderData,
   answers,
-  notificationData,
+  notificationData = null,
   idempotencyRecord,
   buildResponseBody,
 }) {
@@ -101,16 +118,18 @@ async function createOrderWithOutboxTransaction({
       select: orderDetailSelect,
     });
 
-    const job = await tx.waNotificationJob.create({
-      data: {
-        orderId: createdOrder.id,
-        recipientPhone: notificationData.recipientPhone,
-        eventType: 'ORDER_CREATED',
-        messageText: notificationData.messageText,
-        status: 'PENDING',
-      },
-      select: { id: true },
-    });
+    const job = notificationData
+      ? await tx.waNotificationJob.create({
+          data: {
+            orderId: createdOrder.id,
+            recipientPhone: notificationData.recipientPhone,
+            eventType: 'ORDER_CREATED',
+            messageText: notificationData.messageText,
+            status: 'PENDING',
+          },
+          select: { id: true },
+        })
+      : null;
 
     if (idempotencyRecord) {
       const responseBody = buildResponseBody(fullOrder);
@@ -127,7 +146,7 @@ async function createOrderWithOutboxTransaction({
       });
     }
 
-    return { order: fullOrder, jobId: job.id };
+    return { order: fullOrder, jobId: job ? job.id : null };
   });
 }
 
@@ -137,6 +156,57 @@ async function updateOrderStatusWithOutboxTransaction({
   notificationData,
 }) {
   return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM orders WHERE id = ${BigInt(orderId)} FOR UPDATE`;
+    const current = await tx.order.findUnique({
+      where: { id: BigInt(orderId) },
+      select: {
+        id: true,
+        unitId: true,
+        status: true,
+        quantity: true,
+        scheduledDate: true,
+        scheduledEndDate: true,
+      },
+    });
+
+    const nextStatus = updateData.status;
+    const startDate = updateData.scheduledDate === undefined
+      ? current.scheduledDate
+      : updateData.scheduledDate;
+    const endDate = updateData.scheduledEndDate === undefined
+      ? current.scheduledEndDate
+      : updateData.scheduledEndDate;
+
+    if (['APPROVED', 'RESCHEDULED'].includes(nextStatus) && current.unitId) {
+      if (!startDate || !endDate) {
+        throw new AppError(422, 'Tanggal mulai dan selesai wajib diisi sebelum unit direservasi');
+      }
+
+      await tx.$queryRaw`SELECT id FROM units WHERE id = ${current.unitId} FOR UPDATE`;
+      const unit = await tx.unit.findFirst({
+        where: { id: current.unitId, deletedAt: null },
+        select: { quantity: true, isAvailable: true },
+      });
+      if (!unit || !unit.isAvailable) {
+        throw new AppError(409, 'Unit tidak aktif untuk disewakan');
+      }
+
+      const reserved = await tx.order.aggregate({
+        where: {
+          id: { not: current.id },
+          unitId: current.unitId,
+          status: { in: ['APPROVED', 'RESCHEDULED'] },
+          scheduledDate: { lte: endDate },
+          scheduledEndDate: { gte: startDate },
+          deletedAt: null,
+        },
+        _sum: { quantity: true },
+      });
+      if ((reserved._sum.quantity || 0) + current.quantity > unit.quantity) {
+        throw new AppError(409, 'Jumlah unit tidak tersedia pada rentang tanggal tersebut');
+      }
+    }
+
     const updatedOrder = await tx.order.update({
       where: { id: BigInt(orderId) },
       data: updateData,

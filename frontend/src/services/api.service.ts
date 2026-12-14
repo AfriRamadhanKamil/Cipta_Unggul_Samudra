@@ -8,12 +8,11 @@ import type {
   AreaItem,
   CreateAreaPayload,
   CreateUnitPayload,
+  UnitCategoryItem,
   UnitItem,
 } from "@/types/catalog.types";
 import type {
-  BotQuestionItem,
   BrandLogoItem,
-  CreateBotQuestionPayload,
   CreateBrandLogoPayload,
   CreateDocumentationPayload,
   CreateFaqPayload,
@@ -24,7 +23,9 @@ import type {
   OrderItem,
   OrderStatus,
   UpdateOrderStatusPayload,
-  WaBotStatus,
+} from "@/types/order.types";
+import type {
+  CreateOrderPayload,
 } from "@/types/order.types";
 
 function toListResult<T>(response: ApiSuccessResponse<T[]>): ListResult<T> {
@@ -68,6 +69,10 @@ export const unitService = {
     getList<UnitItem>("/api/v1/units", params),
   listAdmin: (params: ListQueryParams & { category?: string; is_available?: string }) =>
     getList<UnitItem>("/api/v1/admin/units", params),
+  availability: (start_date: string, end_date: string) =>
+    getData<UnitItem[]>(
+      `/api/v1/units/availability?start_date=${encodeURIComponent(start_date)}&end_date=${encodeURIComponent(end_date)}`,
+    ),
   create: (payload: CreateUnitPayload) =>
     postData<CreateUnitPayload, UnitItem>("/api/v1/admin/units", payload),
   update: (id: string, payload: Partial<CreateUnitPayload>) =>
@@ -78,6 +83,25 @@ export const unitService = {
       { is_available },
     ),
   remove: (id: string) => deleteData(`/api/v1/admin/units/${id}`),
+};
+
+export const unitCategoryService = {
+  list: () => getData<UnitCategoryItem[]>("/api/v1/unit-categories"),
+  listAdmin: () => getData<UnitCategoryItem[]>("/api/v1/admin/unit-categories"),
+  create: (name: string) =>
+    postData<{ name: string }, UnitCategoryItem>("/api/v1/admin/unit-categories", { name }),
+};
+
+export const contactService = {
+  getPublicWhatsappNumber: () =>
+    getData<{ whatsapp_number: string | null }>("/api/v1/contact/whatsapp-number"),
+  getAdminWhatsappNumber: () =>
+    getData<{ whatsapp_number: string | null }>("/api/v1/admin/contact/whatsapp-number"),
+  updateWhatsappNumber: (whatsapp_number: string) =>
+    putData<{ whatsapp_number: string }, { whatsapp_number: string }>(
+      "/api/v1/admin/contact/whatsapp-number",
+      { whatsapp_number },
+    ),
 };
 
 export const areaService = {
@@ -136,27 +160,6 @@ export const faqService = {
   remove: (id: string) => deleteData(`/api/v1/admin/faqs/${id}`),
 };
 
-export const botQuestionService = {
-  list: (params: ListQueryParams = {}) =>
-    getList<BotQuestionItem>("/api/v1/admin/bot-questions", params),
-  create: (payload: CreateBotQuestionPayload) =>
-    postData<CreateBotQuestionPayload, BotQuestionItem>(
-      "/api/v1/admin/bot-questions",
-      payload,
-    ),
-  update: (id: string, payload: Partial<CreateBotQuestionPayload>) =>
-    putData<Partial<CreateBotQuestionPayload>, BotQuestionItem>(
-      `/api/v1/admin/bot-questions/${id}`,
-      payload,
-    ),
-  reorder: (items: Array<{ id: string; step_order: number }>) =>
-    patchData<{ items: Array<{ id: string; step_order: number }> }, null>(
-      "/api/v1/admin/bot-questions/order",
-      { items },
-    ),
-  remove: (id: string) => deleteData(`/api/v1/admin/bot-questions/${id}`),
-};
-
 export const orderService = {
   list: (params: ListQueryParams & { status?: OrderStatus } = {}) =>
     getList<OrderItem>("/api/v1/admin/orders", params),
@@ -166,14 +169,21 @@ export const orderService = {
       `/api/v1/admin/orders/${id}/status`,
       payload,
     ),
-};
-
-export const waBotService = {
-  status: () => getData<WaBotStatus>("/api/v1/admin/wa-bot/status"),
-  requestSession: () => postData<Record<string, never>, WaBotStatus>(
-    "/api/v1/admin/wa-bot/sessions",
-    {},
-  ),
+  createPublic: async (payload: CreateOrderPayload, idempotencyKey: string) => {
+    const { data } = await apiClient.post<ApiSuccessResponse<OrderItem>>(
+      "/api/v1/orders",
+      payload,
+      { headers: { "Idempotency-Key": idempotencyKey } },
+    );
+    return data.data;
+  },
+  async exportExcel(params: ListQueryParams & { status?: OrderStatus } = {}) {
+    const response = await apiClient.get<Blob>("/api/v1/admin/orders/export", {
+      params,
+      responseType: "blob",
+    });
+    return response.data;
+  },
 };
 
 export async function uploadImage(file: File, folder: "units" | "documentations" | "brands") {

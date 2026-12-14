@@ -69,11 +69,38 @@ async function main() {
     },
   ];
 
+  const categoriesData = [
+    { code: 'CRANE', name: 'Crane', sortOrder: 1 },
+    { code: 'FORKLIFT', name: 'Forklift', sortOrder: 2 },
+  ];
+  for (const category of categoriesData) {
+    await prisma.unitCategoryRecord.upsert({
+      where: { code: category.code },
+      update: { name: category.name, sortOrder: category.sortOrder, deletedAt: null },
+      create: category,
+    });
+  }
+
   for (const unit of unitsData) {
+    const category = await prisma.unitCategoryRecord.findUnique({
+      where: { code: unit.category },
+      select: { id: true },
+    });
+    const { category: _legacyCategory, ...unitFields } = unit;
+    const capacityTons = Number.parseFloat(unit.capacity);
     await prisma.unit.upsert({
       where: { slug: unit.slug },
-      update: { ...unit, deletedAt: null },
-      create: unit,
+      update: {
+        ...unitFields,
+        categoryId: category.id,
+        capacityTons: Number.isFinite(capacityTons) ? capacityTons : null,
+        deletedAt: null,
+      },
+      create: {
+        ...unitFields,
+        categoryId: category.id,
+        capacityTons: Number.isFinite(capacityTons) ? capacityTons : null,
+      },
     });
   }
 

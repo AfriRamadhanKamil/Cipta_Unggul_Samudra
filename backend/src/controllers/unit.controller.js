@@ -14,6 +14,18 @@ async function listUnits(req, res, next) {
   }
 }
 
+async function getAvailability(req, res, next) {
+  try {
+    const items = await unitService.getAvailability(req.query);
+    return sendSuccess(res, {
+      message: 'Ketersediaan unit berhasil diperiksa',
+      data: items,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 async function getUnitBySlug(req, res, next) {
   try {
     const unit = await unitService.getUnitBySlug(req.params.slug);
@@ -77,6 +89,7 @@ async function deleteUnit(req, res, next) {
 
 module.exports = {
   listUnits,
+  getAvailability,
   getUnitBySlug,
   createUnit,
   updateUnit,

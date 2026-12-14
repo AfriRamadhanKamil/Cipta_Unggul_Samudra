@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  Bot,
   Boxes,
   Building2,
   FileImage,
@@ -12,6 +11,8 @@ import {
   LogOut,
   Menu,
   PackageCheck,
+  Phone,
+  UserPlus,
   X,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -21,14 +22,20 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
 
-const navigation = [
+const navigation: Array<{
+  href: string;
+  label: string;
+  icon: typeof PackageCheck;
+  superAdminOnly?: boolean;
+  adminOnly?: boolean;
+}> = [
   { href: "/admin/orders", label: "Pesanan Masuk", icon: PackageCheck },
   { href: "/admin/units", label: "Katalog Unit", icon: Boxes },
   { href: "/admin/areas", label: "Wilayah & Cabang", icon: Building2 },
-  { href: "/admin/bot-questions", label: "Pertanyaan WA Bot", icon: Bot },
   { href: "/admin/contents", label: "Dokumentasi & Logo", icon: FileImage },
   { href: "/admin/faqs", label: "FAQ", icon: HelpCircle },
-  { href: "/admin/wa-bot", label: "Koneksi WA Bot", icon: Bot },
+  { href: "/admin/wa-bot", label: "Nomor WhatsApp", icon: Phone, adminOnly: true },
+  { href: "/admin/users", label: "Tambah akun", icon: UserPlus, superAdminOnly: true },
 ];
 
 export default function ProtectedAdminLayout({ children }: { children: ReactNode }) {
@@ -123,21 +130,27 @@ export default function ProtectedAdminLayout({ children }: { children: ReactNode
           </button>
         </div>
         <nav aria-label="Navigasi dashboard" className="mt-5 grid gap-1">
-          {navigation.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href;
-            return (
-              <Link
-                key={href}
-                href={href}
-                onClick={() => setMobileMenuOpen(false)}
-                aria-current={active ? "page" : undefined}
-                className={`flex min-h-[44px] items-center gap-3 rounded-lg px-3 text-sm font-medium ${active ? "bg-brand-accent text-brand-primary" : "text-white/85 hover:bg-white/10"}`}
-              >
-                <Icon aria-hidden="true" size={18} />
-                {label}
-              </Link>
-            );
-          })}
+          {navigation
+            .filter(
+              (item) =>
+                (!item.superAdminOnly || user.role === "SUPER_ADMIN") &&
+                (!item.adminOnly || user.role !== "MANAGER"),
+            )
+            .map(({ href, label, icon: Icon }) => {
+              const active = pathname === href;
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex min-h-[44px] items-center gap-3 rounded-lg px-3 text-sm font-medium ${active ? "bg-brand-accent text-brand-primary" : "text-white/85 hover:bg-white/10"}`}
+                >
+                  <Icon aria-hidden="true" size={18} />
+                  {label}
+                </Link>
+              );
+            })}
         </nav>
         <div className="mt-auto rounded-xl bg-white/10 p-4">
           <p className="font-semibold">{user.name}</p>

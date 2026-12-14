@@ -33,7 +33,7 @@ function createContentRouters(service, label, createSchema, updateSchema) {
   });
 
   const adminRouter = express.Router();
-  adminRouter.use(authenticate, authorizeRoles('SUPER_ADMIN', 'ADMIN'));
+  adminRouter.use(authenticate, authorizeRoles('SUPER_ADMIN', 'MANAGER', 'ADMIN'));
   adminRouter.get('/', async (req, res, next) => {
     try {
       const result = await service.list(req.query, { publicOnly: false });

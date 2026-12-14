@@ -139,3 +139,28 @@ Membuat label `database` dan 7 GitHub Issues pada repository `AfriRamadhanKamil/
 - Smoke test homepage menampilkan data katalog dan wilayah, serta tidak mengalami horizontal overflow pada viewport mobile dan desktop.
 - Pengujian end-to-end dashboard yang memerlukan API lokal belum selesai karena backend tidak dapat dijangkau saat verifikasi terakhir.
 - Kode frontend di-commit ke branch `frontend` (`36a2638`) dan diajukan melalui Pull Request `#34` (`frontend` → `main`), yang menautkan issue `#26` s.d. `#33`.
+
+---
+
+## 7. Fase 5 — Alur Permintaan Sewa Baru
+
+### A. Formulir Publik & Ketersediaan Armada
+- Mengganti CTA pemesanan dan tombol WhatsApp mengambang dengan formulir permintaan sewa bersama, termasuk pilihan chat WhatsApp langsung atau pengisian formulir.
+- Menambahkan input pelanggan, unit, area layanan, lokasi proyek, tanggal sewa, durasi, jumlah unit, kebutuhan tonase/tinggi angkat, serta detail pekerjaan opsional.
+- Menambahkan integrasi Google Maps Places dan estimasi jarak pulang-pergi; formulir tetap dapat menerima alamat dan area secara manual bila API key belum dikonfigurasi.
+- Menambahkan estimasi sewa berdasarkan tarif per durasi, estimasi towing berdasarkan jarak dan tarif admin, serta filter tanggal untuk melihat ketersediaan unit.
+- Permintaan disimpan terlebih dahulu sebagai `PENDING`, lalu pelanggan dapat melanjutkan ke chat WhatsApp dengan ringkasan pesanan.
+
+### B. Dashboard & Backend
+- Menambahkan kategori unit dinamis, stok, kapasitas tonase, tinggi angkat, serta harga harian, mingguan, bulanan, dan per pekerjaan.
+- Menambahkan role `MANAGER`, pengaturan tarif towing, dan pembuatan akun Manager yang hanya dapat dilakukan `SUPER_ADMIN`.
+- Menambahkan ekspor daftar pesanan ke Excel dan tombol untuk membuka chat WhatsApp operator agar file dapat dilampirkan secara manual.
+- Menghapus halaman pertanyaan WhatsApp Bot dan mengganti halaman koneksinya dengan informasi nomor WhatsApp operator.
+- Menambahkan endpoint ketersediaan berdasarkan rentang tanggal; stok dicek kembali secara transaksional saat pesanan disetujui. Pesanan yang selesai atau ditolak tidak menahan stok.
+- Membuat migrasi `20261207150000_rental_inquiry_flow` untuk kategori, stok/tarif unit, detail jadwal/lokasi pesanan, role Manager, dan pengaturan tarif towing.
+
+### C. Verifikasi & Status
+- Berhasil: `frontend` typecheck, lint, dan production build; `backend` unit tests (3/3); validasi skema Prisma; pemeriksaan sintaks JavaScript backend.
+- Migrasi database belum diterapkan dan uji integrasi API yang memerlukan skema baru belum dijalankan.
+- Google Maps memerlukan `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` yang dibatasi berdasarkan HTTP referrer dan API yang digunakan; nomor operator perlu disesuaikan melalui konfigurasi environment lokal.
+- Perubahan fase ini belum dikomit atau dipush.

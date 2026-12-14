@@ -1,6 +1,11 @@
 import { apiClient, refreshAccessToken, setAccessToken } from "@/lib/api_client";
 import type { AuthResponse } from "@/types/api.types";
-import type { AuthUser, LoginPayload, LoginResponseData } from "@/types/auth.types";
+import type {
+  AuthUser,
+  LoginPayload,
+  LoginResponseData,
+  RegisterAdminPayload,
+} from "@/types/auth.types";
 
 export const authService = {
   async login(payload: LoginPayload): Promise<LoginResponseData> {
@@ -14,6 +19,13 @@ export const authService = {
   async currentUser(): Promise<AuthUser> {
     const { data } = await apiClient.get<AuthResponse<{ user: AuthUser }>>(
       "/api/v1/auth/me",
+    );
+    return data.data.user;
+  },
+  async registerAdmin(payload: RegisterAdminPayload): Promise<AuthUser> {
+    const { data } = await apiClient.post<AuthResponse<{ user: AuthUser }>>(
+      "/api/v1/auth/register",
+      payload,
     );
     return data.data.user;
   },

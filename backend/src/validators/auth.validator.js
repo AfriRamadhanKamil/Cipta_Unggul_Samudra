@@ -11,7 +11,7 @@ const registerSchema = z
       .regex(/[A-Z]/, 'Password wajib mengandung huruf besar')
       .regex(/[a-z]/, 'Password wajib mengandung huruf kecil')
       .regex(/[0-9!@#$%^&*(),.?":{}|<>]/, 'Password wajib mengandung angka atau simbol'),
-    role: z.enum(['SUPER_ADMIN', 'ADMIN']).optional(),
+    role: z.enum(['SUPER_ADMIN', 'MANAGER', 'ADMIN']).optional(),
   })
   .strict();
 

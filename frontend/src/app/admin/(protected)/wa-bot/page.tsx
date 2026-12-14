@@ -1,104 +1,74 @@
 "use client";
 
-import { QRCodeSVG } from "qrcode.react";
-import { useState } from "react";
-import { RefreshCw, Smartphone } from "lucide-react";
-import Image from "next/image";
+import { useState, type FormEvent } from "react";
+import { ExternalLink, Phone } from "lucide-react";
 import { PageHeading } from "@/components/admin/PageHeading";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { ErrorState } from "@/components/ui/ErrorState";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { InputField } from "@/components/ui/InputField";
 import { useAsyncQuery } from "@/hooks/useAsyncQuery";
 import { getApiErrorMessage } from "@/lib/api_client";
+import { contactService } from "@/services/api.service";
 import { useToast } from "@/components/ui/ToastProvider";
-import { waBotService } from "@/services/api.service";
-import type { WaBotStatus } from "@/types/order.types";
 
-function statusVariant(status: WaBotStatus["connection_status"]) {
-  if (status === "CONNECTED") return "success";
-  if (status === "CONNECTING") return "warning";
-  return "danger";
-}
-
-export default function WaBotPage() {
+export default function WhatsAppContactPage() {
   const toast = useToast();
-  const [isRequesting, setIsRequesting] = useState(false);
-  const query = useAsyncQuery("admin-wa-bot-status", waBotService.status);
+  const query = useAsyncQuery("admin-whatsapp-number", contactService.getAdminWhatsappNumber);
+  const [whatsappNumber, setWhatsappNumber] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const number = whatsappNumber ?? query.data?.whatsapp_number ?? "";
+  const chatUrl = number ? `https://wa.me/${number.replace(/\D/g, "")}` : null;
 
-  async function requestSession() {
-    setIsRequesting(true);
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setIsSaving(true);
     try {
-      const session = await waBotService.requestSession();
-      query.updateData(() => session);
-      toast.success("Permintaan sesi QR diterima.");
+      const updated = await contactService.updateWhatsappNumber(number);
+      setWhatsappNumber(updated.whatsapp_number);
+      query.refetch();
+      toast.success("Nomor WhatsApp berhasil diperbarui.");
     } catch (reason: unknown) {
       toast.error(getApiErrorMessage(reason));
     } finally {
-      setIsRequesting(false);
+      setIsSaving(false);
     }
   }
 
   return (
     <>
       <PageHeading
-        title="Koneksi WA Bot"
-        description="Pantau status koneksi dan minta sesi QR baru bila diperlukan."
-        action={<Button type="button" variant="secondary" isLoading={query.isLoading} onClick={query.refetch}><RefreshCw aria-hidden="true" size={17} /> Refresh status</Button>}
+        title="Nomor WhatsApp"
+        description="Ubah nomor WhatsApp yang digunakan pelanggan untuk menghubungi bisnis."
       />
-      {query.error ? (
-        <ErrorState message={query.error} onRetry={query.refetch} />
-      ) : query.isLoading && !query.data ? (
-        <Skeleton className="h-64 w-full" />
-      ) : query.data ? (
-        <div className="grid gap-5 lg:grid-cols-[1fr_1.2fr]">
-          <Card className="grid content-start gap-5">
-            <div className="flex items-center gap-3">
-              <span className="grid size-12 place-items-center rounded-xl bg-surface-muted text-brand-primary">
-                <Smartphone aria-hidden="true" />
-              </span>
-              <div>
-                <p className="text-sm text-text-muted">Status koneksi</p>
-                <Badge variant={statusVariant(query.data.connection_status)}>{query.data.connection_status}</Badge>
-              </div>
-            </div>
-            <p className="text-sm text-text-muted">
-              Terakhir diperbarui: {new Date(query.data.updated_at).toLocaleString("id-ID")}
-            </p>
-            <Button type="button" isLoading={isRequesting} onClick={() => void requestSession()}>
-              Tautkan Ulang / Buat Sesi QR
-            </Button>
-          </Card>
-          <Card className="grid min-h-72 place-items-center text-center">
-            {query.data.qr_code ? (
-              query.data.qr_code.startsWith("data:image/") ||
-              query.data.qr_code.startsWith("http://") ||
-              query.data.qr_code.startsWith("https://") ||
-              query.data.qr_code.startsWith("/") ? (
-                <Image
-                  src={query.data.qr_code}
-                  alt="QR code untuk menautkan WhatsApp Bot"
-                  width={256}
-                  height={256}
-                  unoptimized
-                  className="max-h-64 max-w-full object-contain"
-                />
-              ) : (
-                <div className="grid justify-items-center gap-3">
-                  <QRCodeSVG value={query.data.qr_code} size={220} aria-label="QR code WhatsApp Bot" />
-                  <p className="text-sm text-text-muted">Pindai QR code dengan WhatsApp.</p>
-                </div>
-              )
-            ) : (
-              <EmptyState message="QR code belum tersedia. Buat sesi baru untuk meminta QR code." />
-            )}
-          </Card>
-        </div>
-      ) : (
-        <EmptyState message="Status koneksi belum tersedia." actionLabel="Coba lagi" onAction={query.refetch} />
-      )}
+      <Card className="grid max-w-2xl gap-5">
+        <form className="grid gap-4" onSubmit={(event) => void save(event)}>
+          <div className="flex items-center gap-3">
+          <span className="grid size-12 place-items-center rounded-xl bg-surface-muted text-brand-primary">
+            <Phone aria-hidden="true" />
+          </span>
+          <div>
+            <p className="text-sm text-text-muted">Nomor WhatsApp bisnis</p>
+            <p className="font-semibold">{query.isLoading && !query.data ? "Memuat nomor..." : number || "Belum dikonfigurasi"}</p>
+          </div>
+          </div>
+          <InputField
+            label="Nomor WhatsApp bisnis"
+            type="tel"
+            required
+            autoComplete="tel"
+            placeholder="Contoh: 6281234567890"
+            value={number}
+            onChange={(event) => setWhatsappNumber(event.target.value)}
+          />
+          {query.error && <p role="alert" className="text-sm text-status-danger">{query.error}</p>}
+          <Button type="submit" isLoading={isSaving}>Simpan nomor</Button>
+        </form>
+        {chatUrl && (
+          <Button type="button" variant="secondary" onClick={() => window.open(chatUrl, "_blank", "noopener,noreferrer")}>
+            Buka chat <ExternalLink aria-hidden="true" size={17} />
+          </Button>
+        )}
+      </Card>
     </>
   );
 }

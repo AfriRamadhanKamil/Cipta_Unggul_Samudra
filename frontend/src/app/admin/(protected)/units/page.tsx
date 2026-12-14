@@ -16,7 +16,11 @@ import { SkeletonGrid } from "@/components/ui/Skeleton";
 import { useAsyncQuery } from "@/hooks/useAsyncQuery";
 import { useDebounce } from "@/hooks/useDebounce";
 import { getApiErrorMessage } from "@/lib/api_client";
-import { unitService, uploadImage } from "@/services/api.service";
+import {
+  unitCategoryService,
+  unitService,
+  uploadImage,
+} from "@/services/api.service";
 import type { CreateUnitPayload, UnitCategory, UnitItem } from "@/types/catalog.types";
 import { useToast } from "@/components/ui/ToastProvider";
 import { PageHeading } from "@/components/admin/PageHeading";
@@ -48,6 +52,10 @@ export default function UnitsPage() {
         order: "asc",
       }),
   );
+  const categoriesQuery = useAsyncQuery(
+    "unit-categories-admin",
+    unitCategoryService.listAdmin,
+  );
 
   async function saveUnit(payload: CreateUnitPayload, file: File | null) {
     setIsSaving(true);
@@ -67,6 +75,18 @@ export default function UnitsPage() {
       toast.error(getApiErrorMessage(reason));
     } finally {
       setIsSaving(false);
+    }
+  }
+
+  async function addCategory(name: string) {
+    try {
+      const category = await unitCategoryService.create(name);
+      categoriesQuery.refetch();
+      toast.success("Kategori berhasil ditambahkan.");
+      return category;
+    } catch (reason: unknown) {
+      toast.error(getApiErrorMessage(reason));
+      throw reason;
     }
   }
 
@@ -179,8 +199,9 @@ export default function UnitsPage() {
           setPage(1);
         }}>
           <option value="ALL">Semua kategori</option>
-          <option value="CRANE">Crane</option>
-          <option value="FORKLIFT">Forklift</option>
+          {categoriesQuery.data?.map((item) => (
+            <option key={item.id} value={item.code}>{item.name}</option>
+          ))}
         </SelectField>
       </div>
       {query.error ? (
@@ -206,8 +227,10 @@ export default function UnitsPage() {
           <UnitForm
             key={editor === "new" ? "new-unit" : editor.id}
             initial={editor === "new" ? undefined : editor}
+            categories={categoriesQuery.data ?? []}
             isSaving={isSaving}
             onCancel={() => setEditor(null)}
+            onAddCategory={addCategory}
             onSave={saveUnit}
           />
         )}

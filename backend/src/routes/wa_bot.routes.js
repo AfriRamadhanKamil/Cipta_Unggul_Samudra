@@ -5,7 +5,7 @@ const { waBotStatusService } = require('../services/wa_bot_status.service');
 const { sendSuccess } = require('../utils/api_response');
 
 const router = express.Router();
-router.use(authenticate, authorizeRoles('SUPER_ADMIN', 'ADMIN'));
+router.use(authenticate, authorizeRoles('SUPER_ADMIN', 'MANAGER', 'ADMIN'));
 
 router.get('/status', async (_req, res, next) => {
   try {

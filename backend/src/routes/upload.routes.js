@@ -9,7 +9,7 @@ const router = express.Router();
 router.post(
   '/',
   authenticate,
-  authorizeRoles('SUPER_ADMIN', 'ADMIN'),
+  authorizeRoles('SUPER_ADMIN', 'MANAGER', 'ADMIN'),
   uploadMemory.single('file'),
   async (req, res, next) => {
     try {
